@@ -1,0 +1,21 @@
+﻿@page "/"
+@namespace BlazorServer2.Pages
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@using BlazorServer2.Components
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="~/" />
+    <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link href="BlazorServer2.styles.css" rel="stylesheet" />
+</head>
+<body>
+    <component type="typeof(App)" render-mode="ServerPrerendered" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

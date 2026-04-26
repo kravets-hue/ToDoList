@@ -1,0 +1,357 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Authorization
+@using BlazorServer2.Models
+@using BlazorServer2.Data
+@using BlazorServer2.Services
+@attribute [Authorize]
+@inject ITaskService TaskService
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Мої завдання</PageTitle>
+
+<div class="container mt-4">
+    <h1 class="mb-4">📋 Мої справи</h1>
+
+    <!-- Форма додавання -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">➕ Додати нове завдання</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="@newTask" OnValidSubmit="@AddTask">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <InputText @bind-Value="newTask.Title"
+                                   placeholder="Назва завдання"
+                                   class="form-control" />
+                        <ValidationMessage For="@(() => newTask.Title)" class="text-danger" />
+                    </div>
+                    <div class="col-md-3">
+                        <InputSelect @bind-Value="newTask.CategoryId" class="form-select">
+                            <option value="">Оберіть категорію</option>
+                            @foreach (var cat in categories)
+                            {
+                                <option value="@cat.Id">@cat.Icon @cat.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <InputSelect @bind-Value="newTask.Priority" class="form-select">
+                            <option value="@Priority.Low">Низький</option>
+                            <option value="@Priority.Medium">Середній</option>
+                            <option value="@Priority.High">Високий</option>
+                            <option value="@Priority.Urgent">Терміновий</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <InputDate @bind-Value="newTask.DueDate" class="form-control" />
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-success w-100">➕</button>
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-12">
+                        <InputTextArea @bind-Value="newTask.Description"
+                                       placeholder="Опис (необов'язково)"
+                                       class="form-control"
+                                       rows="2" />
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+
+    <!-- Фільтри (залиште як є) -->
+    <div class="btn-group mb-4" role="group">
+        <button class="btn @(currentFilter == "all" ? "btn-primary" : "btn-outline-primary")"
+                @onclick='() => SetFilter("all")'>
+            Всі (@tasks.Count)
+        </button>
+        <button class="btn @(currentFilter == "active" ? "btn-primary" : "btn-outline-primary")"
+                @onclick='() => SetFilter("active")'>
+            Активні (@tasks.Count(t => !t.IsCompleted))
+        </button>
+        <button class="btn @(currentFilter == "completed" ? "btn-primary" : "btn-outline-primary")"
+                @onclick='() => SetFilter("completed")'>
+            Виконані (@tasks.Count(t => t.IsCompleted))
+        </button>
+    </div>
+
+    <!-- Список завдань по категоріях (залиште без змін) -->
+    @foreach (var category in categories)
+    {
+        var tasksInCategory = filteredTasks.Where(t => t.CategoryId == category.Id).ToList();
+        if (tasksInCategory.Any())
+        {
+            <div class="category-group mb-4" style="border-left: 4px solid @category.Color; padding-left: 15px;">
+                <h3 class="h5 mb-3">
+                    @category.Icon @category.Name
+                    <span class="badge bg-secondary">@tasksInCategory.Count</span>
+                </h3>
+                @foreach (var task in tasksInCategory)
+                {
+                    <div class="card mb-2 @(task.IsCompleted ? "opacity-50" : "")">
+                        <div class="card-body py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center gap-3">
+                                    <input type="checkbox" class="form-check-input m-0"
+                                           @onclick="() => ToggleTask(task)" checked="@task.IsCompleted" />
+                                    <div>
+                                        @if (task.IsCompleted)
+                                        {
+                                            <s class="text-muted">@task.Title</s>
+                                        }
+                                        else
+                                        {
+                                            <span>@task.Title</span>
+                                        }
+                                        <span class="badge @GetPriorityClass(task.Priority) ms-2">
+                                            @GetPriorityName(task.Priority)
+                                        </span>
+                                    </div>
+                                </div>
+                                <div>
+                                    @if (task.DueDate.HasValue)
+                                    {
+                                        <small class="text-muted me-3">
+                                            📅 @task.DueDate.Value.ToString("dd.MM.yyyy")
+                                        </small>
+                                    }
+                                    <button class="btn btn-sm btn-outline-warning me-1"
+                                            @onclick="() => StartEdit(task)">
+                                        ✏️
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            @onclick="() => DeleteTask(task.Id)">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                            @if (!string.IsNullOrEmpty(task.Description))
+                            {
+                                <div class="mt-1 ms-4 ps-3 small text-muted">
+                                    @task.Description
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    <!-- Статистика (залиште без змін) -->
+    <div class="card mt-4 bg-light">
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col">
+                    <h5>✅ Виконано</h5>
+                    <h3>@completedCount</h3>
+                </div>
+                <div class="col">
+                    <h5>⏰ Прострочено</h5>
+                    <h3>@overdueCount</h3>
+                </div>
+                <div class="col">
+                    <h5>📋 Всього</h5>
+                    <h3>@tasks.Count</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальне вікно редагування (залиште без змін) -->
+@if (editingTask != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Редагувати завдання</h5>
+                    <button type="button" class="btn-close" @onclick="CancelEdit"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="@editingTask" OnValidSubmit="@UpdateTask">
+                        <div class="mb-3">
+                            <label class="form-label">Назва</label>
+                            <InputText @bind-Value="editingTask.Title" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Опис</label>
+                            <InputTextArea @bind-Value="editingTask.Description" class="form-control" rows="3" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Категорія</label>
+                            <InputSelect @bind-Value="editingTask.CategoryId" class="form-select">
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat.Id">@cat.Name</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Пріоритет</label>
+                            <InputSelect @bind-Value="editingTask.Priority" class="form-select">
+                                <option value="@Priority.Low">Низький</option>
+                                <option value="@Priority.Medium">Середній</option>
+                                <option value="@Priority.High">Високий</option>
+                                <option value="@Priority.Urgent">Терміновий</option>
+                            </InputSelect>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Термін</label>
+                            <InputDate @bind-Value="editingTask.DueDate" class="form-control" />
+                        </div>
+                        <button type="submit" class="btn btn-primary">Зберегти</button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<TaskItem> tasks = new();
+    private List<Category> categories = new();
+    private TaskItem newTask = new();
+    private TaskItem? editingTask = null;
+    private string currentFilter = "all";
+    private string? userId;
+    private int completedCount;
+    private int overdueCount;
+
+    private List<TaskItem> filteredTasks => currentFilter switch
+    {
+        "active" => tasks.Where(t => !t.IsCompleted).ToList(),
+        "completed" => tasks.Where(t => t.IsCompleted).ToList(),
+        _ => tasks
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            var currentUser = await UserManager.GetUserAsync(user);
+            if (currentUser != null)
+            {
+                userId = currentUser.Id;
+                await LoadData();
+            }
+        }
+    }
+
+    private async Task LoadData()
+    {
+        if (userId == null) return;
+        tasks = await TaskService.GetUserTasksAsync(userId);
+        categories = await TaskService.GetAllCategoriesAsync();
+        completedCount = await TaskService.GetCompletedCountAsync(userId);
+        overdueCount = await TaskService.GetOverdueCountAsync(userId);
+
+        // 🌟 Встановлюємо категорію за замовчуванням для нового завдання (якщо ще не вибрана)
+        if (newTask.CategoryId == 0 && categories.Any())
+        {
+            newTask.CategoryId = categories.First().Id;
+        }
+    }
+
+    private async Task AddTask()
+    {
+        if (string.IsNullOrWhiteSpace(newTask.Title)) return;
+
+        // 🌟 Перевіряємо, чи вибрано категорію (якщо ні – встановлюємо першу доступну)
+        if (newTask.CategoryId == 0)
+        {
+            if (categories == null || !categories.Any())
+            {
+                categories = await TaskService.GetAllCategoriesAsync();
+            }
+            if (categories.Any())
+            {
+                newTask.CategoryId = categories.First().Id;
+            }
+            else
+            {
+                // Якщо немає жодної категорії (не повинно бути), не додаємо завдання
+                return;
+            }
+        }
+
+        newTask.UserId = userId!;
+        await TaskService.AddTaskAsync(newTask);
+        newTask = new TaskItem(); // очищуємо форму
+        await LoadData();
+    }
+
+    private async Task ToggleTask(TaskItem task)
+    {
+        task.IsCompleted = !task.IsCompleted;
+        await TaskService.UpdateTaskAsync(task);
+        await LoadData();
+    }
+
+    private void StartEdit(TaskItem task)
+    {
+        editingTask = new TaskItem
+        {
+            Id = task.Id,
+            Title = task.Title,
+            Description = task.Description,
+            CategoryId = task.CategoryId,
+            Priority = task.Priority,
+            DueDate = task.DueDate,
+            IsCompleted = task.IsCompleted,
+            UserId = task.UserId
+        };
+    }
+
+    private async Task UpdateTask()
+    {
+        if (editingTask != null)
+        {
+            await TaskService.UpdateTaskAsync(editingTask);
+            editingTask = null;
+            await LoadData();
+        }
+    }
+
+    private void CancelEdit()
+    {
+        editingTask = null;
+    }
+
+    private async Task DeleteTask(int id)
+    {
+        await TaskService.DeleteTaskAsync(id);
+        await LoadData();
+    }
+
+    private void SetFilter(string filter)
+    {
+        currentFilter = filter;
+    }
+
+    private string GetPriorityClass(Priority priority) => priority switch
+    {
+        Priority.Low => "bg-success",
+        Priority.Medium => "bg-info text-dark",
+        Priority.High => "bg-warning text-dark",
+        Priority.Urgent => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    private string GetPriorityName(Priority priority) => priority switch
+    {
+        Priority.Low => "Низький",
+        Priority.Medium => "Середній",
+        Priority.High => "Високий",
+        Priority.Urgent => "Терміновий",
+        _ => ""
+    };
+}

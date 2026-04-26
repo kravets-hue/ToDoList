@@ -1,0 +1,8 @@
+﻿@page "/auth-required"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<PageTitle>Auth Required</PageTitle>
+
+<h1>Auth Required</h1>
+<p>This page can only be viewed by authenticated users.</p>

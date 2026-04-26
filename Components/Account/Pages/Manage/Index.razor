@@ -1,0 +1,47 @@
+﻿@page "/Account/Manage"
+@using Microsoft.AspNetCore.Identity
+@using BlazorServer2.Data
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager NavigationManager
+
+<PageTitle>Manage your account</PageTitle>
+
+<h3>Manage your account</h3>
+<p>Change your account settings</p>
+
+<div class="row">
+    <div class="col-md-3">
+        <nav class="nav flex-column nav-pills">
+            <NavLink class="nav-link" href="Account/Manage" Match="NavLinkMatch.All">
+                Profile
+            </NavLink>
+            <NavLink class="nav-link" href="Account/Manage/Email">
+                Email
+            </NavLink>
+            <NavLink class="nav-link" href="Account/Manage/ChangePassword">
+                Password
+            </NavLink>
+            <NavLink class="nav-link" href="Account/Manage/TwoFactorAuthentication">
+                Two-factor authentication
+            </NavLink>
+            <NavLink class="nav-link" href="Account/Manage/Passkeys">
+                Passkeys
+            </NavLink>
+            <NavLink class="nav-link" href="Account/Manage/PersonalData">
+                Personal data
+            </NavLink>
+            <!-- 👇 НОВИЙ ПУНКТ -->
+            <NavLink class="nav-link" href="auth-required">
+                Auth Required
+            </NavLink>
+        </nav>
+    </div>
+    <div class="col-md-9">
+
+    </div>
+</div>
+
+@code {
+    
+}
